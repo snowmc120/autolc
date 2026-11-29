@@ -217,6 +217,8 @@
                 <span class="text-slate-600">|</span>
                 <select id="strategy-mode" class="rounded-lg bg-slate-900 border border-violet-400/40 px-1.5 py-0.5 font-mono text-[10px] font-bold text-violet-200 outline-none cursor-pointer">
                   <option value="S2D1">2 THEO ĐÚNG → BẺ (Bẻ gãy → 1 Theo → Bẻ)</option>
+                  <option value="THEO2_GAY_BE">Mẹo: THEO 2 GÃY → BẺ (Bẻ xong tính tiếp)</option>
+                  <option value="TTB_BTB">T-T-B-B-T-B (Theo-Theo-Bẻ-Bẻ-Theo-Bẻ)</option>
                   <option value="ALWAYS_REVERSE">LUÔN BẺ (Đảo AI)</option>
                   <option value="FOLLOW_AI">THEO AI GỐC</option>
                 </select>
@@ -335,6 +337,8 @@
         GENERATED_KEYS: 'zintool_vip_generated_keys_v1',
         STRATEGY: 'zintool_vip_strategy_v2',
         RAW_WRONG_STREAK: 'zintool_vip_follow_state_v5',
+        FOLLOW_LOSE_STREAK: 'zintool_vip_follow_lose_v6',
+        TTB_IDX: 'zintool_vip_ttb_idx_v1',
         AUTO_BET: 'zintool_vip_auto_bet_v2',
         BET_FLIP: 'zintool_vip_bet_flip_v4',
         BET_FOLLOW: 'zintool_vip_bet_follow_v4',
@@ -396,7 +400,10 @@
       let historyItems = [];
       let generatedKeys = [];
       let activeAdminView = 'predict';
-      let rawAiWrongStreak = 0; // Đếm số ván AI gốc đoán sai liên tiếp để chạy nhịp S2-Đ1
+      const TTB_CYCLE = [false, false, true, true, false, true];
+      let ttbStepIdx = 0;
+      let rawAiWrongStreak = 0;
+      let followLoseStreak = 0; // Đếm số ván AI gốc đoán sai liên tiếp để chạy nhịp S2-Đ1
       let lastProcessedSession = '';
       let toastTimeout = null;
 
@@ -440,17 +447,36 @@
         return Number(n || 0).toLocaleString('vi-VN');
       }
 
-      // Nhịp 3 trạng thái (rawAiWrongStreak đóng vai trò followState: 0, 1, 2):
-      // - 0: THEO (0/2) -> đúng lên 1, sai giữ 0
-      // - 1: THEO (1/2) -> đúng lên 2 (BẺ), sai về 0
-      // - 2: BẺ -> bẻ đúng về 0, bẻ gãy về 1 (lại THEO, đúng 1 tay nữa là BẺ tiếp)
-      function applyStrategy(rawOutcome, mode, followState, betFlip, betFollow) {
+      // Các chế độ giữ nguyên bản cũ + thêm mẹo THEO2_GAY_BE riêng biệt
+      function applyStrategy(rawOutcome, mode, followState, loseStreak, betFlip, betFollow) {
+        if (mode === 'TTB_BTB') {
+          const step = ttbStepIdx % TTB_CYCLE.length;
+          const shouldFlip = TTB_CYCLE[step];
+          const label = shouldFlip ? 'BẺ' : 'THEO';
+          const amt = shouldFlip ? betFlip : betFollow;
+          return {
+            finalOutcome: shouldFlip ? flipSide(rawOutcome) : rawOutcome,
+            isFlipped: shouldFlip,
+            amount: amt,
+            reason: `Chu kỳ T-T-B-B-T-B (${step + 1}/6 → ${label}) • ${formatMoney(amt)}`
+          };
+        }
         if (mode === 'FOLLOW_AI') {
           return { finalOutcome: rawOutcome, isFlipped: false, amount: betFollow, reason: `Theo AI • ${formatMoney(betFollow)}` };
         }
         if (mode === 'ALWAYS_REVERSE') {
           return { finalOutcome: flipSide(rawOutcome), isFlipped: true, amount: betFlip, reason: `Luôn Bẻ • ${formatMoney(betFlip)}` };
         }
+        if (mode === 'THEO2_GAY_BE') {
+          if (loseStreak >= 2) {
+            return { finalOutcome: flipSide(rawOutcome), isFlipped: true, amount: betFlip, reason: `THEO gãy 2 tay → BẮT BUỘC BẺ • ${formatMoney(betFlip)}` };
+          }
+          if (loseStreak === 1) {
+            return { finalOutcome: rawOutcome, isFlipped: false, amount: betFollow, reason: `THEO (gãy 1/2 — gãy nữa sẽ BẺ) • ${formatMoney(betFollow)}` };
+          }
+          return { finalOutcome: rawOutcome, isFlipped: false, amount: betFollow, reason: `THEO (0/2 gãy) • ${formatMoney(betFollow)}` };
+        }
+        // Mặc định S2D1 cũ: 2 THEO ĐÚNG → BẺ (Bẻ gãy → 1 Theo → Bẻ)
         if (followState >= 2) {
           return { finalOutcome: flipSide(rawOutcome), isFlipped: true, amount: betFlip, reason: `Đủ nhịp THEO đúng → BẺ • ${formatMoney(betFlip)}` };
         }
@@ -460,13 +486,39 @@
         return { finalOutcome: rawOutcome, isFlipped: false, amount: betFollow, reason: `THEO (0/2) • ${formatMoney(betFollow)}` };
       }
 
-      function nextFollowState(state, wasFlipped, finalCorrect) {
-        if (wasFlipped) return finalCorrect ? 0 : 1; // Bẻ ăn -> reset 0; Bẻ gãy -> về 1 (theo đúng 1 tay nữa thì bẻ)
-        return finalCorrect ? Math.min(2, state + 1) : 0; // Theo đúng -> +1 (đủ 2 thì bẻ); Theo gãy -> về 0
+      function advanceStrategyState(wasFlipped, finalCorrect) {
+        const mode = strategyModeEl.value;
+        if (mode === 'TTB_BTB') {
+          ttbStepIdx = (ttbStepIdx + 1) % TTB_CYCLE.length;
+          writeStorage(STORAGE_KEYS.TTB_IDX, ttbStepIdx);
+        }
+        // Cập nhật riêng cho mẹo THEO2_GAY_BE: gãy 2 tay -> bẻ xong reset về 0 mới tính tiếp
+        if (wasFlipped && followLoseStreak >= 2) {
+          followLoseStreak = 0;
+        } else if (!wasFlipped) {
+          followLoseStreak = finalCorrect ? 0 : Math.min(2, followLoseStreak + 1);
+        } else {
+          followLoseStreak = 0;
+        }
+        // Giữ nguyên logic S2D1 cũ
+        if (wasFlipped) {
+          rawAiWrongStreak = finalCorrect ? 0 : 1;
+        } else {
+          rawAiWrongStreak = finalCorrect ? Math.min(2, rawAiWrongStreak + 1) : 0;
+        }
+        writeStorage(STORAGE_KEYS.RAW_WRONG_STREAK, rawAiWrongStreak);
+        writeStorage(STORAGE_KEYS.FOLLOW_LOSE_STREAK, followLoseStreak);
       }
 
       function updateStreakUI() {
-        streakBadge.textContent = rawAiWrongStreak >= 2 ? 'Nhịp: BẺ' : `Theo đúng: ${rawAiWrongStreak}/2`;
+        const mode = strategyModeEl.value;
+        if (mode === 'THEO2_GAY_BE') {
+          streakBadge.textContent = followLoseStreak >= 2 ? 'Gãy 2 → BẺ' : `Theo gãy: ${followLoseStreak}/2`;
+        } else if (mode === 'TTB_BTB') {
+          streakBadge.textContent = `Chu kỳ: ${(ttbStepIdx % TTB_CYCLE.length) + 1}/6`;
+        } else {
+          streakBadge.textContent = rawAiWrongStreak >= 2 ? 'Nhịp: BẺ' : `Theo đúng: ${rawAiWrongStreak}/2`;
+        }
       }
 
       function autoGradePrevious(actualSessionStr, actualSide) {
@@ -482,8 +534,7 @@
         const rawCorrect = currentPrediction.rawOutcome === actualSide;
         const finalCorrect = currentPrediction.outcome === actualSide;
 
-        rawAiWrongStreak = nextFollowState(rawAiWrongStreak, currentPrediction.isFlipped, finalCorrect);
-        writeStorage(STORAGE_KEYS.RAW_WRONG_STREAK, rawAiWrongStreak);
+        advanceStrategyState(currentPrediction.isFlipped, finalCorrect);
         updateStreakUI();
 
         const entry = {
@@ -553,7 +604,7 @@
         const mode = strategyModeEl.value;
         const betFlip = Math.max(1, parseInt(betFlipInput.value, 10) || 2000);
         const betFollow = Math.max(1, parseInt(betFollowInput.value, 10) || 2000);
-        const { finalOutcome, isFlipped, amount, reason } = applyStrategy(rawOutcome, mode, rawAiWrongStreak, betFlip, betFollow);
+        const { finalOutcome, isFlipped, amount, reason } = applyStrategy(rawOutcome, mode, rawAiWrongStreak, followLoseStreak, betFlip, betFollow);
 
         const nextSessionStr = (BigInt(cleanSessionStr) + 1n).toString().padStart(cleanSessionStr.length, '0');
         currentPrediction = {
@@ -764,7 +815,7 @@
       });
 
       sessionInput.addEventListener('input', () => writeStorage(STORAGE_KEYS.LAST_SESSION, sessionInput.value.trim()));
-      strategyModeEl.addEventListener('change', () => writeStorage(STORAGE_KEYS.STRATEGY, strategyModeEl.value));
+      strategyModeEl.addEventListener('change', () => { writeStorage(STORAGE_KEYS.STRATEGY, strategyModeEl.value); updateStreakUI(); });
       chkAutoBet.addEventListener('change', () => writeStorage(STORAGE_KEYS.AUTO_BET, chkAutoBet.checked));
       betFlipInput.addEventListener('change', () => writeStorage(STORAGE_KEYS.BET_FLIP, Math.max(1, parseInt(betFlipInput.value, 10) || 2000)));
       betFollowInput.addEventListener('change', () => writeStorage(STORAGE_KEYS.BET_FOLLOW, Math.max(1, parseInt(betFollowInput.value, 10) || 2000)));
@@ -778,8 +829,7 @@
         }
         currentPrediction.graded = true;
         const finalCorrect = label === 'ĐÚNG';
-        rawAiWrongStreak = nextFollowState(rawAiWrongStreak, currentPrediction.isFlipped, finalCorrect);
-        writeStorage(STORAGE_KEYS.RAW_WRONG_STREAK, rawAiWrongStreak);
+        advanceStrategyState(currentPrediction.isFlipped, finalCorrect);
         updateStreakUI();
 
         const entry = {
@@ -828,6 +878,7 @@
         currentPrediction = null;
         writeStorage(STORAGE_KEYS.HISTORY, []);
         writeStorage(STORAGE_KEYS.RAW_WRONG_STREAK, 0);
+        writeStorage(STORAGE_KEYS.FOLLOW_LOSE_STREAK, 0);
         updateStreakUI();
         renderHistory();
         showToast('Đã xóa lịch sử & reset nhịp cầu.', 'info');
@@ -898,6 +949,8 @@
         generatedKeys = readStorage(STORAGE_KEYS.GENERATED_KEYS, []);
         historyItems = readStorage(STORAGE_KEYS.HISTORY, []);
         rawAiWrongStreak = Number(readStorage(STORAGE_KEYS.RAW_WRONG_STREAK, 0)) || 0;
+        followLoseStreak = Number(readStorage(STORAGE_KEYS.FOLLOW_LOSE_STREAK, 0)) || 0;
+        ttbStepIdx = Number(readStorage(STORAGE_KEYS.TTB_IDX, 0)) || 0;
         strategyModeEl.value = readStorage(STORAGE_KEYS.STRATEGY, 'S2D1');
         chkAutoBet.checked = Boolean(readStorage(STORAGE_KEYS.AUTO_BET, false));
         betFlipInput.value = String(readStorage(STORAGE_KEYS.BET_FLIP, 2000));
