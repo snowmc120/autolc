@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZINTOOL VIP AI Overlay — LC79 AUTO BẺ CẦU</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cyber: {
+              bg: '#060813',
+              panel: '#0b1024',
+              card: '#101836',
+              cyan: '#00f5ff',
+              violet: '#b84dff',
+              pink: '#ff2a85',
+              emerald: '#00ff9d',
+              amber: '#ffb800',
+              rose: '#ff3b5c',
+            }
+          },
+          animation: {
+            'pulse-glow': 'pulseGlow 2.4s ease-in-out infinite',
+            'float-subtle': 'floatSubtle 3s ease-in-out infinite',
+          },
+          keyframes: {
+            pulseGlow: {
+              '0%, 100%': { boxShadow: '0 0 12px rgba(0, 245, 255, 0.35), 0 0 24px rgba(184, 77, 255, 0.2)' },
+              '50%': { boxShadow: '0 0 20px rgba(0, 245, 255, 0.7), 0 0 36px rgba(184, 77, 255, 0.45)' },
+            },
+            floatSubtle: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-2px)' },
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background-color: #060813;
+      color: #f8fafc; font-family: 'Inter', sans-serif;
+    }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: rgba(15,23,42,0.6); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb { background: rgba(0,245,255,0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0,245,255,0.7); }
+    .neon-hud-frame {
+      background: linear-gradient(135deg, rgba(11,16,36,0.94), rgba(16,24,54,0.92));
+      border: 1px solid rgba(0,245,255,0.35);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.75), 0 0 18px rgba(0,245,255,0.18), inset 0 1px 0 rgba(255,255,255,0.12);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; }
+    @keyframes badgePulse { 0%,100% { opacity:1; } 50% { opacity:0.5; } }
+    .bypass-badge { animation: badgePulse 1.5s ease-in-out infinite; }
+  </style>
+</head>
+<body class="relative w-screen h-screen bg-cyber-bg text-slate-100 select-none overflow-hidden">
+
+  <!-- Game iframe fullscreen -->
+  <div id="game-stage" class="relative w-full h-full z-0 flex flex-col">
+    <div class="w-full h-full relative">
+      <iframe
+        id="sunwin-iframe"
+        src="https://play.lc79.bet"
+        title="LC79 Game"
+        class="w-full h-full border-0 bg-slate-950"
+        allow="autoplay; fullscreen; encrypted-media; clipboard-write"
+        referrerpolicy="no-referrer-when-downgrade"
+      ></iframe>
+      <div class="pointer-events-none fixed inset-0 flex items-end justify-end p-3 sm:p-5 z-10">
+        <div class="pointer-events-auto flex flex-wrap items-center gap-2 rounded-2xl bg-slate-950/85 border border-cyan-400/30 px-3 py-2 shadow-xl backdrop-blur-md">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-mono text-cyan-300">
+            <span id="bridge-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="bridge-label">API LC79: ĐANG NỐI...</span>
+          </span>
+          <a href="https://play.lc79.bet" target="_blank" rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500/25 to-violet-500/25 hover:from-cyan-400/40 hover:to-violet-400/40 border border-cyan-400/40 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 transition active:scale-95">
+            <span>Mở Cửa Sổ Game</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD Overlay -->
+  <aside
+    id="zintool-hud"
+    style="top: 12px; left: 12px; width: min(420px, calc(100vw - 24px)); max-height: 76vh;"
+    class="fixed z-30 neon-hud-frame rounded-2xl flex flex-col overflow-hidden transition-all duration-300"
+    aria-label="ZINTOOL VIP AI Overlay"
+  >
+    <div class="h-[2px] w-full bg-gradient-to-r from-cyan-400 via-violet-500 to-pink-500 shrink-0"></div>
+
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-950/65 border-b border-cyan-400/20 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="relative w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-500/20 via-violet-600/25 to-pink-500/20 border border-cyan-400/50 flex items-center justify-center shrink-0 animate-pulse-glow">
+          <svg class="w-5 h-5 text-cyan-300 animate-float-subtle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v2.5M10 2h4" class="text-pink-400" />
+            <rect x="4" y="5" width="16" height="13" rx="4" class="text-cyan-300" />
+            <circle cx="9" cy="11.5" r="1.5" fill="#00f5ff" class="animate-pulse" />
+            <circle cx="15" cy="11.5" r="1.5" fill="#ff2a85" class="animate-pulse" />
+            <path stroke-linecap="round" d="M9 15h6" class="text-violet-300" />
+          </svg>
+          <span class="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-slate-950"></span>
+        </div>
+        <div class="min-w-0 leading-tight">
+          <div class="flex items-center gap-1.5">
+            <span class="font-extrabold tracking-wider text-xs sm:text-sm bg-gradient-to-r from-cyan-300 via-white to-violet-300 bg-clip-text text-transparent truncate">
+              ZINTOOL VIP
+            </span>
+            <span class="bypass-badge px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase rounded-md bg-gradient-to-r from-emerald-500/30 to-cyan-500/30 text-emerald-300 border border-emerald-400/50 shrink-0">
+              AUTO S2-Đ1
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btn-copy-bridge" type="button" title="Copy Userscript Auto-Click cho play.lc79.bet (chỉ cần nếu bật AUTO CƯỢC)"
+          class="flex items-center gap-1 h-8 px-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 text-[10px] font-mono font-extrabold uppercase tracking-wider text-emerald-200 transition active:scale-90 cursor-pointer">
+          <span>⚡</span><span>BRIDGE</span>
+        </button>
+        <button id="admin-key-header-btn" type="button" title="Menu Tạo Key"
+          class="flex items-center gap-1 h-8 px-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/35 border border-violet-400/45 text-[10px] font-mono font-extrabold uppercase tracking-wider text-violet-200 transition active:scale-90 cursor-pointer">
+          <span>🔑</span><span>KEY</span>
+        </button>
+        <button id="gear-toggle-btn" type="button" title="Mở / Đóng Menu Tool" aria-expanded="true" aria-controls="tool-menu-body"
+          class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-500/20 to-violet-600/25 hover:from-cyan-400/35 hover:to-violet-500/40 border border-cyan-400/45 flex items-center justify-center text-cyan-200 transition active:scale-90 shrink-0 cursor-pointer">
+          <svg id="gear-icon" class="w-4 h-4 text-cyan-300 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Menu Body -->
+    <div id="tool-menu-body" class="flex-1 overflow-y-auto px-2.5 py-2 space-y-2 text-xs">
+
+      <!-- Toast -->
+      <div id="status-toast" class="hidden items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-medium border transition-all">
+        <span id="status-toast-text" class="truncate"></span>
+        <button id="status-toast-close" type="button" class="text-xs opacity-75 hover:opacity-100 px-1 cursor-pointer">✕</button>
+      </div>
+
+      <div id="unlocked-menu-container" class="space-y-2">
+        <!-- Role bar -->
+        <div class="flex items-center justify-between gap-1.5 bg-slate-950/65 border border-slate-800/90 rounded-xl px-2 py-1">
+          <span id="active-role-badge" class="text-[10px] font-mono font-bold uppercase tracking-wider text-violet-300 truncate">
+            ADMIN • AUTO BẺ CẦU
+          </span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span id="streak-badge" class="text-[10px] font-mono text-amber-300">AI Sai: 0/2</span>
+            <button id="btn-back-to-predict" type="button"
+              class="hidden rounded-md px-1.5 py-0.5 text-[9px] font-mono font-extrabold uppercase bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 cursor-pointer">
+              ← TOOL
+            </button>
+          </div>
+        </div>
+
+        <!-- Admin Key Generator Panel -->
+        <section id="admin-key-panel" class="hidden rounded-xl bg-gradient-to-br from-violet-950/60 via-slate-950/80 to-pink-950/50 border border-violet-400/40 p-2 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-violet-300">Menu Tạo Key</span>
+            <span class="text-[9px] font-mono text-amber-300 bg-amber-500/15 border border-amber-400/30 px-1.5 py-0.5 rounded">ADMIN</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <div>
+              <label for="gen-hours-input" class="block text-[10px] text-slate-300 mb-0.5">Thời hạn (Giờ)</label>
+              <input id="gen-hours-input" type="number" min="1" max="8760" value="24"
+                class="w-full rounded-lg bg-slate-900/95 border border-violet-400/35 px-2 py-1 font-mono text-xs text-white outline-none" />
+            </div>
+            <div>
+              <label for="gen-devices-input" class="block text-[10px] text-slate-300 mb-0.5">Giới hạn TB</label>
+              <input id="gen-devices-input" type="number" min="1" max="100" value="1"
+                class="w-full rounded-lg bg-slate-900/95 border border-violet-400/35 px-2 py-1 font-mono text-xs text-white outline-none" />
+            </div>
+          </div>
+          <button id="generate-user-key-btn" type="button"
+            class="w-full rounded-lg bg-gradient-to-r from-violet-500 to-fuchsia-500 hover:brightness-110 py-1.5 px-2.5 font-bold text-[11px] text-white transition cursor-pointer">
+            + TẠO KEY NGƯỜI DÙNG
+          </button>
+          <div id="generated-keys-list" class="space-y-1 max-h-24 overflow-y-auto pr-0.5">
+            <div id="generated-keys-empty" class="text-center py-1 text-[10px] font-mono text-slate-500">Chưa có Key nào</div>
+          </div>
+        </section>
+
+        <!-- Main Tool Section -->
+        <section id="prediction-tool-section" class="space-y-2">
+
+          <!-- Auto-Bet & Bẻ Cầu Control Bar -->
+          <div class="rounded-xl bg-slate-950/70 border border-cyan-400/25 p-2 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input id="chk-auto-bet" type="checkbox" class="accent-emerald-400 w-3.5 h-3.5 cursor-pointer" />
+                  <span class="text-[11px] font-bold text-emerald-300">AUTO CƯỢC</span>
+                </label>
+                <span class="text-slate-600">|</span>
+                <select id="strategy-mode" class="rounded-lg bg-slate-900 border border-violet-400/40 px-1.5 py-0.5 font-mono text-[10px] font-bold text-violet-200 outline-none cursor-pointer">
+                  <option value="S2D1">BẺ S2-Đ1 (Sai 2 Đúng 1)</option>
+                  <option value="ALWAYS_REVERSE">LUÔN BẺ (Đảo AI)</option>
+                  <option value="FOLLOW_AI">THEO AI GỐC</option>
+                </select>
+              </div>
+              <span class="text-[9px] font-mono text-emerald-300/90">AUTO BÊN</span>
+            </div>
+            <div class="grid grid-cols-12 gap-1.5 items-center">
+              <div class="col-span-4 flex items-center gap-1">
+                <span class="text-[9px] font-mono text-amber-300 shrink-0">Bẻ</span>
+                <input id="bet-flip-input" type="number" min="1" value="3000" title="Số tiền cược khi BẺ CẦU"
+                  class="w-full rounded-lg bg-slate-900 border border-amber-400/40 px-1.5 py-0.5 font-mono text-[11px] text-amber-300 text-center outline-none" />
+              </div>
+              <div class="col-span-4 flex items-center gap-1">
+                <span class="text-[9px] font-mono text-cyan-300 shrink-0">Theo</span>
+                <input id="bet-follow-input" type="number" min="1" value="2000" title="Số tiền cược khi THEO AI"
+                  class="w-full rounded-lg bg-slate-900 border border-cyan-400/40 px-1.5 py-0.5 font-mono text-[11px] text-cyan-300 text-center outline-none" />
+              </div>
+              <div class="col-span-4 text-[10px] font-mono text-slate-400 truncate text-right" id="last-round-detect">
+                Chưa có vòng
+              </div>
+            </div>
+          </div>
+
+          <!-- Session & Dice Input (auto-filled by Bridge or quick manual input) -->
+          <div class="grid grid-cols-12 gap-1.5 items-end bg-slate-950/55 border border-slate-800/90 rounded-xl p-2">
+            <div class="col-span-5">
+              <label for="session-input" class="block text-[10px] font-semibold uppercase tracking-wider text-cyan-300/90 mb-1">Phiên Vừa Mở</label>
+              <input id="session-input" type="number" inputmode="numeric" min="0" placeholder="VD: 10248"
+                class="w-full rounded-lg bg-slate-900/95 border border-cyan-400/30 focus:border-cyan-300 px-2 py-1.5 font-mono text-xs text-white placeholder-slate-500 outline-none transition" />
+            </div>
+            <div class="col-span-7">
+              <span class="block text-[10px] font-semibold uppercase tracking-wider text-violet-300/90 mb-1">3 Xúc Xắc (Tự chạy khi đủ 3)</span>
+              <div class="grid grid-cols-3 gap-1">
+                <input id="dice-1" type="number" inputmode="numeric" min="1" max="6" placeholder="X1"
+                  class="dice-input w-full text-center rounded-lg bg-slate-900/95 border border-violet-400/30 focus:border-violet-300 py-1.5 font-mono text-xs font-bold text-amber-300 placeholder-slate-500 outline-none" />
+                <input id="dice-2" type="number" inputmode="numeric" min="1" max="6" placeholder="X2"
+                  class="dice-input w-full text-center rounded-lg bg-slate-900/95 border border-violet-400/30 focus:border-violet-300 py-1.5 font-mono text-xs font-bold text-amber-300 placeholder-slate-500 outline-none" />
+                <input id="dice-3" type="number" inputmode="numeric" min="1" max="6" placeholder="X3"
+                  class="dice-input w-full text-center rounded-lg bg-slate-900/95 border border-violet-400/30 focus:border-violet-300 py-1.5 font-mono text-xs font-bold text-amber-300 placeholder-slate-500 outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-analyze-ai" type="button"
+            class="w-full rounded-xl bg-gradient-to-r from-cyan-400 via-teal-400 to-emerald-400 hover:brightness-110 active:scale-[0.98] py-1.5 px-3 font-extrabold text-xs tracking-wider text-slate-950 shadow-lg transition cursor-pointer">
+            PHÂN TÍCH & CHỐT KÈO
+          </button>
+
+          <!-- Prediction Result Card -->
+          <div id="prediction-card"
+            class="hidden relative overflow-hidden rounded-xl bg-gradient-to-r from-cyan-950/65 via-slate-900/85 to-violet-950/65 border border-cyan-400/35 px-3 py-2 flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Phiên Tiếp</div>
+                <div id="pred-next-session" class="font-mono text-sm font-extrabold text-cyan-300">#----</div>
+              </div>
+              <div class="text-center">
+                <div id="pred-action-label" class="text-[9px] font-mono uppercase tracking-wider text-amber-300">BẺ CẦU</div>
+                <div id="pred-outcome" class="font-extrabold text-base tracking-wider text-slate-400">---</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400">AI Gốc</div>
+                <div id="pred-raw-ai" class="font-mono text-xs font-bold text-slate-300">---</div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 border-t border-slate-700/60 pt-1">
+              <span id="pred-reason">Chu kỳ S2-Đ1</span>
+              <span id="pred-bet-status" class="text-emerald-300">Chưa cược</span>
+            </div>
+          </div>
+
+          <!-- Manual override buttons (kept for fallback) -->
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btn-mark-dung" type="button"
+              class="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/45 py-1 px-2 font-bold text-[11px] text-emerald-300 transition cursor-pointer">
+              <span>✓</span><span>ĐÚNG (Tay)</span>
+            </button>
+            <button id="btn-mark-sai" type="button"
+              class="flex items-center justify-center gap-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/45 py-1 px-2 font-bold text-[11px] text-rose-300 transition cursor-pointer">
+              <span>✕</span><span>SAI (Tay)</span>
+            </button>
+          </div>
+
+          <!-- History -->
+          <div class="rounded-xl bg-slate-950/60 border border-slate-800/90 p-2">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300">Lịch Sử</span>
+                <span id="history-count-badge" class="px-1.5 py-0.2 rounded-full bg-slate-800 text-[10px] font-mono text-slate-300">0</span>
+                <span id="winrate-badge" class="text-[10px] font-mono text-emerald-300"></span>
+              </div>
+              <button id="btn-clear-history" type="button"
+                class="rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/35 px-2 py-0.5 text-[10px] font-semibold text-rose-300 transition cursor-pointer">
+                Xóa
+              </button>
+            </div>
+            <ul id="history-list" class="space-y-1 max-h-28 overflow-y-auto pr-0.5">
+              <li id="history-empty-state" class="text-center py-2 text-[11px] text-slate-500 font-mono">Chưa có dữ liệu lịch sử</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const KEY_SALT = 'ZINTOOL_VIP_2026_SALT_KEY_V2';
+      const STORAGE_KEYS = {
+        HISTORY: 'zintool_vip_history_v2',
+        MENU_OPEN: 'zintool_vip_menu_open_v1',
+        LAST_SESSION: 'zintool_vip_last_session_v1',
+        LAST_DICE: 'zintool_vip_last_dice_v1',
+        GENERATED_KEYS: 'zintool_vip_generated_keys_v1',
+        STRATEGY: 'zintool_vip_strategy_v2',
+        RAW_WRONG_STREAK: 'zintool_vip_raw_wrong_streak_v2',
+        AUTO_BET: 'zintool_vip_auto_bet_v2',
+        BET_FLIP: 'zintool_vip_bet_flip_v3',
+        BET_FOLLOW: 'zintool_vip_bet_follow_v3',
+      };
+
+      const iframeEl = document.getElementById('sunwin-iframe');
+      const bridgeDot = document.getElementById('bridge-dot');
+      const bridgeLabel = document.getElementById('bridge-label');
+      const hudEl = document.getElementById('zintool-hud');
+      const gearBtn = document.getElementById('gear-toggle-btn');
+      const gearIcon = document.getElementById('gear-icon');
+      const adminKeyHeaderBtn = document.getElementById('admin-key-header-btn');
+      const btnCopyBridge = document.getElementById('btn-copy-bridge');
+      const btnBackToPredict = document.getElementById('btn-back-to-predict');
+      const menuBody = document.getElementById('tool-menu-body');
+      const streakBadge = document.getElementById('streak-badge');
+
+      const predictionToolSection = document.getElementById('prediction-tool-section');
+      const adminKeyPanel = document.getElementById('admin-key-panel');
+      const genHoursInput = document.getElementById('gen-hours-input');
+      const genDevicesInput = document.getElementById('gen-devices-input');
+      const generateUserKeyBtn = document.getElementById('generate-user-key-btn');
+      const generatedKeysList = document.getElementById('generated-keys-list');
+      const generatedKeysEmpty = document.getElementById('generated-keys-empty');
+
+      const chkAutoBet = document.getElementById('chk-auto-bet');
+      const strategyModeEl = document.getElementById('strategy-mode');
+      const betFlipInput = document.getElementById('bet-flip-input');
+      const betFollowInput = document.getElementById('bet-follow-input');
+      const lastRoundDetectEl = document.getElementById('last-round-detect');
+
+      const sessionInput = document.getElementById('session-input');
+      const diceInputs = [
+        document.getElementById('dice-1'),
+        document.getElementById('dice-2'),
+        document.getElementById('dice-3'),
+      ];
+      const btnAnalyzeAi = document.getElementById('btn-analyze-ai');
+      const predictionCard = document.getElementById('prediction-card');
+      const predNextSessionEl = document.getElementById('pred-next-session');
+      const predActionLabelEl = document.getElementById('pred-action-label');
+      const predOutcomeEl = document.getElementById('pred-outcome');
+      const predRawAiEl = document.getElementById('pred-raw-ai');
+      const predReasonEl = document.getElementById('pred-reason');
+      const predBetStatusEl = document.getElementById('pred-bet-status');
+
+      const btnMarkDung = document.getElementById('btn-mark-dung');
+      const btnMarkSai = document.getElementById('btn-mark-sai');
+      const btnClearHistory = document.getElementById('btn-clear-history');
+      const historyListEl = document.getElementById('history-list');
+      const historyEmptyEl = document.getElementById('history-empty-state');
+      const historyCountBadge = document.getElementById('history-count-badge');
+      const winrateBadge = document.getElementById('winrate-badge');
+      const toastEl = document.getElementById('status-toast');
+      const toastTextEl = document.getElementById('status-toast-text');
+      const toastCloseBtn = document.getElementById('status-toast-close');
+
+      let currentPrediction = null;
+      let historyItems = [];
+      let generatedKeys = [];
+      let activeAdminView = 'predict';
+      let rawAiWrongStreak = 0; // Đếm số ván AI gốc đoán sai liên tiếp để chạy nhịp S2-Đ1
+      let lastProcessedSession = '';
+      let toastTimeout = null;
+
+      function readStorage(key, fallback) {
+        try { const r = localStorage.getItem(key); return r !== null ? JSON.parse(r) : fallback; }
+        catch (e) { return fallback; }
+      }
+      function writeStorage(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+      }
+
+      function showToast(message, type = 'info') {
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTextEl.textContent = message;
+        toastEl.classList.remove('hidden','border-cyan-400/40','bg-cyan-950/80','text-cyan-200','border-emerald-400/40','bg-emerald-950/80','text-emerald-200','border-rose-400/40','bg-rose-950/80','text-rose-200');
+        toastEl.classList.add('flex');
+        if (type === 'success') toastEl.classList.add('border-emerald-400/40','bg-emerald-950/80','text-emerald-200');
+        else if (type === 'error') toastEl.classList.add('border-rose-400/40','bg-rose-950/80','text-rose-200');
+        else toastEl.classList.add('border-cyan-400/40','bg-cyan-950/80','text-cyan-200');
+        toastTimeout = setTimeout(() => { toastEl.classList.add('hidden'); toastEl.classList.remove('flex'); }, 3200);
+      }
+      toastCloseBtn.addEventListener('click', () => { toastEl.classList.add('hidden'); toastEl.classList.remove('flex'); });
+
+      // ── Core Game & Bẻ Cầu Logic ──
+      function flipSide(side) { return side === 'TÀI' ? 'XỈU' : 'TÀI'; }
+
+      function detectTaiXiu(d1, d2, d3) {
+        const sum = d1 + d2 + d3;
+        return { sum, side: sum >= 11 ? 'TÀI' : 'XỈU' };
+      }
+
+      function computeRawAi(cleanSessionStr, d1, d2, d3) {
+        const firstDigit = parseInt(cleanSessionStr[0], 10);
+        const lastDigit = parseInt(cleanSessionStr[cleanSessionStr.length - 1], 10);
+        const maxDice = Math.max(d1, d2, d3);
+        const formulaSum = firstDigit + lastDigit + maxDice;
+        return { formulaSum, rawOutcome: formulaSum % 2 === 0 ? 'XỈU' : 'TÀI' };
+      }
+
+      function formatMoney(n) {
+        return Number(n || 0).toLocaleString('vi-VN');
+      }
+
+      // Tự chọn BẺ hay THEO theo nhịp S2-Đ1 và gán đúng mức cược Bẻ / Theo:
+      // - wrongStreak === 1: BẺ -> dùng mức cược Bẻ
+      // - wrongStreak === 2: THEO (kèo S2-Đ1) -> dùng mức cược Theo
+      // - wrongStreak === 0 hoặc >= 3: THEO -> dùng mức cược Theo (chia nửa nếu 50/50 hoặc giữ nguyên mức Theo)
+      function applyStrategy(rawOutcome, mode, wrongStreak, betFlip, betFollow) {
+        if (mode === 'FOLLOW_AI') {
+          return { finalOutcome: rawOutcome, isFlipped: false, amount: betFollow, reason: `Theo AI • Cược ${formatMoney(betFollow)}` };
+        }
+        if (mode === 'ALWAYS_REVERSE') {
+          return { finalOutcome: flipSide(rawOutcome), isFlipped: true, amount: betFlip, reason: `Luôn Bẻ • Cược ${formatMoney(betFlip)}` };
+        }
+        if (wrongStreak === 1) {
+          return { finalOutcome: flipSide(rawOutcome), isFlipped: true, amount: betFlip, reason: `AI vừa sai 1 → BẺ • Cược ${formatMoney(betFlip)}` };
+        }
+        if (wrongStreak === 2) {
+          return { finalOutcome: rawOutcome, isFlipped: false, amount: betFollow, reason: `2 phiên SAI → THEO AI • Cược ${formatMoney(betFollow)}` };
+        }
+        if (wrongStreak === 0) {
+          return { finalOutcome: rawOutcome, isFlipped: false, amount: betFollow, reason: `50/50 → THEO AI • Cược ${formatMoney(betFollow)}` };
+        }
+        return { finalOutcome: rawOutcome, isFlipped: false, amount: betFollow, reason: `Lệch nhịp (sai ${wrongStreak}) → THEO • Cược ${formatMoney(betFollow)}` };
+      }
+
+      function updateStreakUI() {
+        streakBadge.textContent = `AI Sai: ${rawAiWrongStreak}/2`;
+      }
+
+      function autoGradePrevious(actualSessionStr, actualSide) {
+        if (!currentPrediction || currentPrediction.graded) return;
+        const expectedSession = currentPrediction.nextSession.replace('#', '');
+        if (expectedSession && actualSessionStr && expectedSession !== actualSessionStr) return;
+        if (historyItems.some(h => h.nextSession === currentPrediction.nextSession)) {
+          currentPrediction.graded = true;
+          return;
+        }
+
+        currentPrediction.graded = true;
+        const rawCorrect = currentPrediction.rawOutcome === actualSide;
+        const finalCorrect = currentPrediction.outcome === actualSide;
+
+        rawAiWrongStreak = rawCorrect ? 0 : rawAiWrongStreak + 1;
+        writeStorage(STORAGE_KEYS.RAW_WRONG_STREAK, rawAiWrongStreak);
+        updateStreakUI();
+
+        const entry = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          nextSession: currentPrediction.nextSession,
+          outcome: currentPrediction.outcome,
+          rawOutcome: currentPrediction.rawOutcome,
+          actualSide,
+          flipped: currentPrediction.isFlipped,
+          result: finalCorrect ? 'ĐÚNG' : 'SAI',
+        };
+        historyItems.unshift(entry);
+        if (historyItems.length > 50) historyItems = historyItems.slice(0, 50);
+        writeStorage(STORAGE_KEYS.HISTORY, historyItems);
+        renderHistory();
+      }
+
+      function dispatchAutoBet(prediction) {
+        const tag = prediction.isFlipped ? 'BẺ' : 'THEO';
+        if (!chkAutoBet.checked) {
+          predBetStatusEl.textContent = `${tag} ${prediction.outcome} • ${formatMoney(prediction.amount)} (Auto TẮT)`;
+          predBetStatusEl.className = 'text-slate-400';
+          return;
+        }
+        const payload = {
+          type: 'ZIN_AUTO_BET',
+          session: prediction.nextSession,
+          side: prediction.outcome === 'TÀI' ? 'TAI' : 'XIU',
+          amount: prediction.amount,
+        };
+        try {
+          if (iframeEl && iframeEl.contentWindow) {
+            iframeEl.contentWindow.postMessage(payload, '*');
+          }
+          predBetStatusEl.textContent = `Auto ${tag} ${prediction.outcome} (${formatMoney(prediction.amount)})`;
+          predBetStatusEl.className = prediction.isFlipped ? 'text-amber-300 font-bold' : 'text-emerald-300 font-bold';
+        } catch (e) {
+          predBetStatusEl.textContent = 'Lỗi gửi lệnh cược';
+          predBetStatusEl.className = 'text-rose-400';
+        }
+      }
+
+      function runAnalysis(rawSessionStr, dValues, sourceLabel = 'manual') {
+        const cleanSessionStr = String(rawSessionStr || '').replace(/\D/g, '');
+        const allDiceValid = Array.isArray(dValues) && dValues.length === 3 && dValues.every(v => Number.isInteger(v) && v >= 1 && v <= 6);
+        if (!cleanSessionStr.length || !allDiceValid) {
+          showToast('Thiếu Phiên hoặc 3 xúc xắc (1-6)!', 'error');
+          return;
+        }
+        if (cleanSessionStr === lastProcessedSession) return;
+        lastProcessedSession = cleanSessionStr;
+
+        // 1. Nhận diện Tài/Xỉu của vòng vừa rồi
+        const detected = detectTaiXiu(dValues[0], dValues[1], dValues[2]);
+        lastRoundDetectEl.textContent = `#${cleanSessionStr}: ${dValues.join('-')} (${detected.sum} → ${detected.side})`;
+
+        // 2. Tự chấm Đúng/Sai vòng trước & cập nhật nhịp S2-Đ1
+        autoGradePrevious(cleanSessionStr, detected.side);
+
+        // 3. Tính AI gốc + áp dụng chiến thuật Bẻ Cầu
+        const { formulaSum, rawOutcome } = computeRawAi(cleanSessionStr, dValues[0], dValues[1], dValues[2]);
+        const mode = strategyModeEl.value;
+        const betFlip = Math.max(1, parseInt(betFlipInput.value, 10) || 10000);
+        const betFollow = Math.max(1, parseInt(betFollowInput.value, 10) || 20000);
+        const { finalOutcome, isFlipped, amount, reason } = applyStrategy(rawOutcome, mode, rawAiWrongStreak, betFlip, betFollow);
+
+        const nextSessionStr = (BigInt(cleanSessionStr) + 1n).toString().padStart(cleanSessionStr.length, '0');
+        currentPrediction = {
+          currentSession: cleanSessionStr,
+          nextSession: `#${nextSessionStr}`,
+          dice: [...dValues],
+          formulaSum,
+          rawOutcome,
+          outcome: finalOutcome,
+          isFlipped,
+          amount,
+          reason,
+          graded: false,
+        };
+
+        // 4. Render kèo chốt
+        predNextSessionEl.textContent = `#${nextSessionStr}`;
+        predActionLabelEl.textContent = isFlipped ? '⚡ BẺ CẦU' : '➜ THEO AI';
+        predActionLabelEl.className = isFlipped
+          ? 'text-[9px] font-mono font-bold uppercase tracking-wider text-amber-300'
+          : 'text-[9px] font-mono font-bold uppercase tracking-wider text-cyan-300';
+        predOutcomeEl.textContent = finalOutcome;
+        predOutcomeEl.className = finalOutcome === 'TÀI'
+          ? 'font-extrabold text-base tracking-wider text-pink-400 drop-shadow-[0_0_8px_rgba(255,42,133,0.55)]'
+          : 'font-extrabold text-base tracking-wider text-cyan-300 drop-shadow-[0_0_8px_rgba(0,245,255,0.55)]';
+        predRawAiEl.textContent = rawOutcome;
+        predReasonEl.textContent = reason;
+
+        predictionCard.classList.remove('hidden');
+        predictionCard.classList.add('flex');
+
+        // 5. Chuẩn bị ô nhập cho vòng kế tiếp
+        sessionInput.value = nextSessionStr;
+        writeStorage(STORAGE_KEYS.LAST_SESSION, nextSessionStr);
+        diceInputs.forEach(inp => { inp.value = ''; });
+        writeStorage(STORAGE_KEYS.LAST_DICE, ['', '', '']);
+
+        // 6. Auto cược
+        dispatchAutoBet(currentPrediction);
+        showToast(`#${nextSessionStr}: ${finalOutcome} (${isFlipped ? 'BẺ' : 'THEO'})`, 'success');
+      }
+
+      // ── Auto đọc kết quả LC79 qua API (chạy thẳng, không cần Bridge) ──
+      const LC79_API_URL = 'https://wtxmd52.tele68.com/v1/txmd5/sessions';
+      let bridgeConnected = false;
+
+      function parseLc79Latest(json) {
+        const arr = Array.isArray(json) ? json : (json && (json.list || json.data)) || [];
+        if (!arr.length) return null;
+        const cur = arr[0];
+        const sid = String(cur && cur.id != null ? cur.id : '').replace(/\D/g, '');
+        const ds = Array.isArray(cur && cur.dices) ? cur.dices.map(Number) : [];
+        if (!sid || ds.length !== 3 || !ds.every(v => Number.isInteger(v) && v >= 1 && v <= 6)) return null;
+        return { sid, dices: ds };
+      }
+
+      async function pollLc79Api() {
+        try {
+          const res = await fetch(LC79_API_URL, { cache: 'no-store' });
+          const json = await res.json();
+          const latest = parseLc79Latest(json);
+          bridgeDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          if (!latest) {
+            bridgeLabel.textContent = bridgeConnected ? 'API LC79 + AUTO BET' : 'API LC79: CHỜ PHIÊN';
+            return;
+          }
+          bridgeLabel.textContent = bridgeConnected
+            ? `LC79 #${latest.sid} • AUTO BET`
+            : `API LC79 • #${latest.sid}`;
+          if (latest.sid !== lastProcessedSession) {
+            sessionInput.value = latest.sid;
+            diceInputs.forEach((inp, i) => { inp.value = String(latest.dices[i]); });
+            runAnalysis(latest.sid, latest.dices, 'api');
+          }
+        } catch (e) {
+          bridgeDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+          bridgeLabel.textContent = 'API LC79 LỖI MẠNG';
+        }
+      }
+
+      // ── Listen Bridge postMessage từ play.lc79.bet (chỉ dùng cho Auto-Click cược) ──
+      window.addEventListener('message', (ev) => {
+        const msg = ev.data;
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'ZIN_BRIDGE_READY') {
+          bridgeConnected = true;
+          showToast('Đã nối Bridge Auto-Bet LC79!', 'success');
+        } else if (msg.type === 'ZIN_BET_DONE') {
+          predBetStatusEl.textContent = `✓ Đã bấm cược ${msg.side}`;
+          predBetStatusEl.className = 'text-emerald-400 font-bold';
+        }
+      });
+
+      // ── Userscript Bridge cho play.lc79.bet (Auto chọn bên không cần chấm nút) ──
+      const BRIDGE_USERSCRIPT = `// ==UserScript==
+// @name         ZINTOOL LC79 Auto-Bet (No Calibrate)
+// @namespace    zintool.lc79.bridge
+// @version      2.0
+// @match        https://play.lc79.bet/*
+// @grant        none
+// @run-at       document-end
+// ==/UserScript==
+(function () {
+  'use strict';
+
+  function sendParent(data) {
+    try { window.parent.postMessage(data, '*'); } catch (e) {}
+  }
+
+  function clickXY(x, y) {
+    const el = document.elementFromPoint(x, y) || document.querySelector('canvas') || document.body;
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(t => {
+      el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 }));
+    });
+  }
+
+  // Tìm node trong Cocos Creator (nếu game lộ window.cc) theo tên phổ biến của nút Tài / Xỉu / Đặt cược
+  function findCocosNode(root, patterns) {
+    if (!root || !root.children) return null;
+    const stack = [root];
+    while (stack.length) {
+      const n = stack.pop();
+      const name = String(n.name || '').toLowerCase();
+      if (n.activeInHierarchy && patterns.some(p => name.includes(p))) return n;
+      if (n.children) for (let i = 0; i < n.children.length; i++) stack.push(n.children[i]);
+    }
+    return null;
+  }
+
+  function tryCocosBet(side, amount) {
+    try {
+      const scene = window.cc && cc.director && cc.director.getScene && cc.director.getScene();
+      if (!scene) return false;
+      const sideNode = findCocosNode(scene, side === 'TAI' ? ['btntai', 'btn_tai', 'cua_tai'] : ['btnxiu', 'btn_xiu', 'cua_xiu']);
+      if (!sideNode) return false;
+      sideNode.emit && sideNode.emit('touchend');
+      const editNode = findCocosNode(scene, ['edit', 'input', 'money', 'bet']);
+      const editComp = editNode && editNode.getComponent && editNode.getComponent(cc.EditBox);
+      if (editComp) editComp.string = String(amount);
+      const okNode = findCocosNode(scene, ['btndongy', 'btn_bet', 'btnbet', 'datcuoc', 'confirm']);
+      if (okNode && okNode.emit) setTimeout(() => okNode.emit('touchend'), 250);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // Fallback tỉ lệ mặc định của bàn Tài Xỉu LC79 (TÀI bên trái, XỈU bên phải, ĐẶT CƯỢC dưới giữa)
+  // shortcut: nếu bạn xoay ngang/dọc khác chuẩn màn hình, tỉ lệ mặc định có thể lệch nhẹ
+  function fallbackRatioBet(side) {
+    const w = window.innerWidth, h = window.innerHeight;
+    const target = side === 'TAI' ? { x: w * 0.28, y: h * 0.48 } : { x: w * 0.72, y: h * 0.48 };
+    clickXY(Math.round(target.x), Math.round(target.y));
+    setTimeout(() => clickXY(Math.round(w * 0.5), Math.round(h * 0.78)), 450);
+  }
+
+  window.addEventListener('message', (ev) => {
+    const msg = ev.data;
+    if (!msg || typeof msg !== 'object' || msg.type !== 'ZIN_AUTO_BET') return;
+    const ok = tryCocosBet(msg.side, msg.amount);
+    if (!ok) fallbackRatioBet(msg.side);
+    sendParent({ type: 'ZIN_BET_DONE', side: msg.side, amount: msg.amount });
+  });
+
+  sendParent({ type: 'ZIN_BRIDGE_READY' });
+})();`;
+
+      btnCopyBridge.addEventListener('click', () => {
+        try {
+          const t = document.createElement('textarea');
+          t.value = BRIDGE_USERSCRIPT;
+          document.body.appendChild(t);
+          t.select();
+          document.execCommand('copy');
+          document.body.removeChild(t);
+          showToast('Đã copy Tampermonkey Bridge! Dán vào Tampermonkey rồi F5.', 'success');
+        } catch (e) {
+          showToast('Copy thất bại.', 'error');
+        }
+      });
+
+
+
+      // ── UI Events ──
+      btnAnalyzeAi.addEventListener('click', () => {
+        const dValues = diceInputs.map(inp => parseInt(inp.value, 10));
+        runAnalysis(sessionInput.value.trim(), dValues, 'manual');
+      });
+
+      diceInputs.forEach((input, idx) => {
+        input.addEventListener('input', () => {
+          let val = parseInt(input.value, 10);
+          if (!Number.isNaN(val)) {
+            if (val < 1) val = 1;
+            if (val > 6) val = 6;
+            input.value = String(val);
+            if (idx < diceInputs.length - 1) {
+              diceInputs[idx + 1].focus();
+            } else {
+              // Đủ 3 xúc xắc -> tự phân tích & chốt kèo ngay
+              const dValues = diceInputs.map(i => parseInt(i.value, 10));
+              if (sessionInput.value.trim() && dValues.every(v => v >= 1 && v <= 6)) {
+                runAnalysis(sessionInput.value.trim(), dValues, 'manual');
+                return;
+              }
+            }
+          }
+          writeStorage(STORAGE_KEYS.LAST_DICE, diceInputs.map(i => i.value));
+        });
+      });
+
+      sessionInput.addEventListener('input', () => writeStorage(STORAGE_KEYS.LAST_SESSION, sessionInput.value.trim()));
+      strategyModeEl.addEventListener('change', () => writeStorage(STORAGE_KEYS.STRATEGY, strategyModeEl.value));
+      chkAutoBet.addEventListener('change', () => writeStorage(STORAGE_KEYS.AUTO_BET, chkAutoBet.checked));
+      betFlipInput.addEventListener('change', () => writeStorage(STORAGE_KEYS.BET_FLIP, Math.max(1, parseInt(betFlipInput.value, 10) || 10000)));
+      betFollowInput.addEventListener('change', () => writeStorage(STORAGE_KEYS.BET_FOLLOW, Math.max(1, parseInt(betFollowInput.value, 10) || 20000)));
+
+      // ── Manual record fallback ──
+      function recordManual(label) {
+        if (!currentPrediction) { showToast('Chưa có kèo để chấm!', 'error'); return; }
+        if (currentPrediction.graded || historyItems.some(h => h.nextSession === currentPrediction.nextSession)) {
+          showToast(`Phiên ${currentPrediction.nextSession} đã được chấm rồi!`, 'info');
+          return;
+        }
+        currentPrediction.graded = true;
+        const finalCorrect = label === 'ĐÚNG';
+        const rawCorrect = currentPrediction.isFlipped ? !finalCorrect : finalCorrect;
+        rawAiWrongStreak = rawCorrect ? 0 : rawAiWrongStreak + 1;
+        writeStorage(STORAGE_KEYS.RAW_WRONG_STREAK, rawAiWrongStreak);
+        updateStreakUI();
+
+        const entry = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          nextSession: currentPrediction.nextSession,
+          outcome: currentPrediction.outcome,
+          rawOutcome: currentPrediction.rawOutcome,
+          flipped: currentPrediction.isFlipped,
+          result: label,
+        };
+        historyItems.unshift(entry);
+        if (historyItems.length > 50) historyItems = historyItems.slice(0, 50);
+        writeStorage(STORAGE_KEYS.HISTORY, historyItems);
+        renderHistory();
+      }
+      btnMarkDung.addEventListener('click', () => recordManual('ĐÚNG'));
+      btnMarkSai.addEventListener('click', () => recordManual('SAI'));
+
+      function renderHistory() {
+        historyListEl.innerHTML = '';
+        historyCountBadge.textContent = String(historyItems.length);
+        if (!historyItems.length) {
+          winrateBadge.textContent = '';
+          historyListEl.appendChild(historyEmptyEl);
+          return;
+        }
+        const wins = historyItems.filter(h => h.result === 'ĐÚNG').length;
+        winrateBadge.textContent = `${Math.round((wins / historyItems.length) * 100)}% (${wins}/${historyItems.length})`;
+
+        historyItems.forEach(item => {
+          const li = document.createElement('li');
+          li.className = 'flex items-center justify-between gap-1.5 rounded-lg bg-slate-900/90 border border-slate-800 px-2 py-1 text-[10px]';
+          const tag = item.flipped ? 'BẺ' : 'THEO';
+          li.innerHTML = `
+            <span class="font-mono text-slate-200 truncate">${item.nextSession} • <b>${item.outcome}</b> <span class="text-slate-400">(${tag})</span></span>
+            <span class="px-1.5 py-0.5 rounded font-bold shrink-0 ${item.result === 'ĐÚNG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${item.result}</span>
+          `;
+          historyListEl.appendChild(li);
+        });
+      }
+
+      btnClearHistory.addEventListener('click', () => {
+        historyItems = [];
+        rawAiWrongStreak = 0;
+        lastProcessedSession = '';
+        currentPrediction = null;
+        writeStorage(STORAGE_KEYS.HISTORY, []);
+        writeStorage(STORAGE_KEYS.RAW_WRONG_STREAK, 0);
+        updateStreakUI();
+        renderHistory();
+        showToast('Đã xóa lịch sử & reset nhịp cầu.', 'info');
+      });
+
+      // ── Admin Key Generator (kept intact) ──
+      function computeSignature(payload) {
+        const input = `${payload}:${KEY_SALT}`;
+        let h1 = 0x811c9dc5, h2 = 0x01000193;
+        for (let i = 0; i < input.length; i++) {
+          const code = input.charCodeAt(i);
+          h1 ^= code; h1 = Math.imul(h1, 0x01000193) >>> 0;
+          h2 = (Math.imul(h2, 31) + code * (i + 7)) >>> 0;
+        }
+        return `${h1.toString(36).toUpperCase().padStart(6, '0').slice(-5)}${h2.toString(36).toUpperCase().padStart(6, '0').slice(-5)}`;
+      }
+      function renderGeneratedKeys() {
+        generatedKeysList.innerHTML = '';
+        if (!generatedKeys.length) { generatedKeysList.appendChild(generatedKeysEmpty); return; }
+        generatedKeys.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-1.5 rounded-lg bg-slate-900/90 border border-slate-800 px-2 py-1 text-[10px] font-mono';
+          row.innerHTML = `<span class="text-cyan-300 font-bold truncate">${item.key}</span>`;
+          const del = document.createElement('button');
+          del.type = 'button'; del.textContent = '✕';
+          del.className = 'text-slate-400 hover:text-rose-400 cursor-pointer';
+          del.onclick = () => { generatedKeys = generatedKeys.filter(k => k.id !== item.id); writeStorage(STORAGE_KEYS.GENERATED_KEYS, generatedKeys); renderGeneratedKeys(); };
+          row.appendChild(del);
+          generatedKeysList.appendChild(row);
+        });
+      }
+      generateUserKeyBtn.addEventListener('click', () => {
+        const hours = Math.max(1, parseInt(genHoursInput.value, 10) || 24);
+        const maxDevices = Math.max(1, parseInt(genDevicesInput.value, 10) || 1);
+        const expiresAt = Date.now() + hours * 3600000;
+        const expBase36 = expiresAt.toString(36).toUpperCase();
+        const key = `ZIN-${hours}H-${maxDevices}D-${expBase36}-${computeSignature(`${hours}H-${maxDevices}D-${expBase36}`)}`;
+        generatedKeys.unshift({ id: String(Date.now()), key, hours, maxDevices, expiresAt });
+        writeStorage(STORAGE_KEYS.GENERATED_KEYS, generatedKeys);
+        renderGeneratedKeys();
+        showToast(`Đã tạo: ${key}`, 'success');
+      });
+
+      function setAdminMenuView(viewName) {
+        activeAdminView = viewName === 'keys' ? 'keys' : 'predict';
+        predictionToolSection.classList.toggle('hidden', activeAdminView === 'keys');
+        adminKeyPanel.classList.toggle('hidden', activeAdminView !== 'keys');
+        btnBackToPredict.classList.toggle('hidden', activeAdminView !== 'keys');
+        if (activeAdminView === 'keys') renderGeneratedKeys();
+      }
+      adminKeyHeaderBtn.addEventListener('click', () => {
+        if (gearBtn.getAttribute('aria-expanded') !== 'true') setMenuOpen(true);
+        setAdminMenuView(activeAdminView === 'keys' ? 'predict' : 'keys');
+      });
+      btnBackToPredict.addEventListener('click', () => setAdminMenuView('predict'));
+
+      function setMenuOpen(isOpen) {
+        menuBody.classList.toggle('hidden', !isOpen);
+        gearBtn.setAttribute('aria-expanded', String(isOpen));
+        gearIcon.classList.toggle('rotate-45', !isOpen);
+        hudEl.style.maxHeight = isOpen ? '76vh' : 'auto';
+        writeStorage(STORAGE_KEYS.MENU_OPEN, isOpen);
+      }
+      gearBtn.addEventListener('click', () => setMenuOpen(gearBtn.getAttribute('aria-expanded') !== 'true'));
+
+      // ── Init ──
+      function init() {
+        generatedKeys = readStorage(STORAGE_KEYS.GENERATED_KEYS, []);
+        historyItems = readStorage(STORAGE_KEYS.HISTORY, []);
+        rawAiWrongStreak = Number(readStorage(STORAGE_KEYS.RAW_WRONG_STREAK, 0)) || 0;
+        strategyModeEl.value = readStorage(STORAGE_KEYS.STRATEGY, 'S2D1');
+        chkAutoBet.checked = Boolean(readStorage(STORAGE_KEYS.AUTO_BET, false));
+        betFlipInput.value = String(readStorage(STORAGE_KEYS.BET_FLIP, 10000));
+        betFollowInput.value = String(readStorage(STORAGE_KEYS.BET_FOLLOW, 20000));
+        sessionInput.value = readStorage(STORAGE_KEYS.LAST_SESSION, '');
+        const savedDice = readStorage(STORAGE_KEYS.LAST_DICE, ['', '', '']);
+        if (Array.isArray(savedDice)) diceInputs.forEach((inp, i) => { inp.value = savedDice[i] || ''; });
+
+        updateStreakUI();
+        renderHistory();
+        setMenuOpen(Boolean(readStorage(STORAGE_KEYS.MENU_OPEN, true)));
+        setAdminMenuView('predict');
+        pollLc79Api();
+        setInterval(pollLc79Api, 2000);
+      }
+      init();
+    })();
+  </script>
+</body>
+</html>
